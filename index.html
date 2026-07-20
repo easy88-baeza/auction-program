@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>경매내전 프로그램</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Arial, "Noto Sans KR", sans-serif; background:#0f172a; color:#f9fafb; }
+    .app { max-width:1680px; margin:0 auto; padding:18px; }
+    .header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:16px; padding:16px 18px; border-radius:16px; background:#1f2937; border:1px solid #374151; }
+    .header-title h1 { margin:0; font-size:26px; }
+    .header-title p { margin:6px 0 0; color:#9ca3af; font-size:14px; }
+    .header-status { text-align:right; color:#d1d5db; font-size:13px; line-height:1.6; }
+    .panel { background:#1f2937; border:1px solid #374151; border-radius:16px; padding:14px; }
+    .panel-title { margin:0 0 10px; font-size:17px; font-weight:800; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .panel-subtitle { font-size:13px; color:#9ca3af; font-weight:400; }
+    .auction-counts { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+    .auction-count-badge { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; border-radius:999px; background:#111827; border:1px solid #4b5563; color:#d1d5db; font-size:12px; font-weight:700; }
+    .auction-count-badge strong { color:#f9fafb; font-size:13px; }
+    .auction-count-badge.unsold { border-color:#a16207; color:#fde68a; }
+    .top-layout { display:flex; flex-direction:column; gap:16px; margin-bottom:16px; }
+    .auction-row { display:grid; grid-template-columns: 0.95fr 1.05fr; gap:16px; align-items:stretch; }
+    .auction-row > .panel { height:100%; display:flex; flex-direction:column; }
+    .main-layout { display:grid; grid-template-columns: 1.2fr 0.8fr; gap:16px; margin-bottom:16px; }
+    .right-stack, .left-stack { display:flex; flex-direction:column; gap:16px; }
+    .bottom-list { margin-top:16px; }
+    .auction-current { flex:1; min-height:240px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border-radius:16px; border:2px dashed #4b5563; background:#111827; padding:18px; }
+    .auction-current.empty { color:#9ca3af; }
+    .current-label { font-size:15px; color:#9ca3af; margin-bottom:10px; }
+    .current-player-name { font-size:38px; font-weight:900; margin-bottom:12px; letter-spacing:-1px; }
+    .current-player-meta { font-size:18px; color:#d1d5db; margin-bottom:18px; }
+    .current-bid-display { padding:10px 18px; border-radius:16px; background:#172554; border:1px solid #2563eb; font-size:26px; font-weight:900; color:#bfdbfe; }
+    .current-bid-label { color:#93c5fd; font-size:13px; margin-bottom:4px; }
+    .control-panel-grid { flex:1; display:grid; grid-template-columns: 0.85fr 1.15fr; gap:14px; }
+    .timer-display { height:100%; min-height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:16px; background:#111827; border:1px solid #374151; }
+    .timer-number { font-size:58px; line-height:1; font-weight:900; color:#facc15; }
+    .timer-label { margin-top:8px; font-size:13px; color:#9ca3af; }
+    .timer-status { margin-top:8px; padding:5px 10px; border-radius:999px; font-size:12px; background:#374151; color:#e5e7eb; }
+    .bid-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+    .control-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; }
+    .action-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+    .form-row { display:flex; gap:10px; margin-bottom:10px; }
+    input, select, textarea { width:100%; padding:11px 12px; border-radius:10px; border:1px solid #4b5563; background:#111827; color:#f9fafb; font-size:14px; outline:none; }
+    input[type="checkbox"], .captain-exclude-checkbox { width:auto; padding:0; transform:scale(1.15); cursor:pointer; }
+    .captain-check-cell { text-align:center; }
+    input:focus, select:focus, textarea:focus { border-color:#60a5fa; }
+    button { padding:11px 14px; border-radius:10px; border:none; background:#374151; color:#f9fafb; font-weight:800; cursor:pointer; transition:.15s; }
+    button:hover { background:#4b5563; }
+    button.primary { background:#2563eb; } button.primary:hover { background:#1d4ed8; }
+    button.success { background:#16a34a; } button.success:hover { background:#15803d; }
+    button.warning { background:#ca8a04; } button.warning:hover { background:#a16207; }
+    button.danger { background:#dc2626; } button.danger:hover { background:#b91c1c; }
+    button.big { padding:12px 10px; font-size:16px; }
+    button.full { width:100%; }
+    button:disabled, input:disabled, select:disabled { opacity:.45; cursor:not-allowed; }
+    .team-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+    .team-card { border:1px solid #374151; background:#111827; border-radius:14px; padding:13px; min-height:140px; }
+    .team-card-header { display:flex; justify-content:space-between; gap:8px; margin-bottom:8px; }
+    .team-name { font-size:16px; font-weight:800; }
+    .team-point { color:#facc15; font-weight:900; }
+    .captain { font-size:13px; color:#9ca3af; margin-bottom:8px; }
+    .team-players { display:flex; flex-direction:column; gap:6px; }
+    .team-player-empty { color:#6b7280; font-size:13px; padding:7px 0; }
+    .team-player-item { display:flex; justify-content:space-between; gap:8px; padding:7px 8px; border-radius:8px; background:#1f2937; font-size:13px; }
+    .table-wrap { overflow-x:auto; border:1px solid #374151; border-radius:12px; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { padding:10px; border-bottom:1px solid #374151; text-align:left; white-space:nowrap; }
+    th { background:#111827; color:#d1d5db; font-weight:800; }
+    tr:last-child td { border-bottom:none; }
+    .status-badge { display:inline-flex; padding:4px 8px; border-radius:999px; font-size:12px; font-weight:800; }
+    .status-WAITING { background:#374151; color:#e5e7eb; }
+    .status-ON_AUCTION { background:#2563eb; color:#fff; }
+    .status-SOLD { background:#16a34a; color:#fff; }
+    .status-UNSOLD { background:#ca8a04; color:#fff; }
+    .status-CAPTAIN { background:#7c3aed; color:#fff; }
+    .status-SKIPPED { background:#ca8a04; color:#fff; }
+    .log-list { max-height:310px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+    .log-item { padding:10px; border-radius:10px; background:#111827; border:1px solid #374151; font-size:13px; }
+    .log-time { color:#9ca3af; font-size:12px; margin-top:4px; }
+    .small-text { font-size:12px; color:#9ca3af; line-height:1.5; }
+    .message-bar { margin-top:16px; padding:14px 16px; border-radius:12px; background:#020617; border:1px solid #334155; color:#e5e7eb; font-size:14px; }
+    .team-setting-list { margin-top:12px; display:flex; flex-direction:column; gap:8px; }
+    .team-setting-row { display:grid; grid-template-columns:.7fr 1fr 1fr 1fr; gap:8px; align-items:center; padding:9px; border-radius:12px; background:#111827; border:1px solid #374151; }
+    .team-setting-label { font-size:13px; color:#d1d5db; font-weight:800; }
+    .bulk-preview-box { margin-top:12px; padding:12px; border-radius:12px; border:1px solid #374151; background:#111827; color:#e5e7eb; font-size:13px; line-height:1.5; max-height:220px; overflow-y:auto; }
+    .bulk-preview-success { color:#86efac; } .bulk-preview-warning { color:#fde68a; } .bulk-preview-error { color:#fca5a5; }
+    .preview-player-row { padding:6px 0; border-bottom:1px solid #374151; }
+    .quick-note { margin-top:10px; color:#9ca3af; font-size:12px; line-height:1.5; }
+    .row-action-buttons { display:flex; gap:6px; align-items:center; }
+    .mini-button { padding:6px 9px; border-radius:8px; font-size:12px; font-weight:800; }
+    .mini-button.edit { background:#2563eb; }
+    .mini-button.delete { background:#dc2626; }
+    @media (max-width: 1200px) { .auction-row, .main-layout, .control-panel-grid { grid-template-columns:1fr; } .team-grid { grid-template-columns:repeat(2,1fr); } }
+    @media (max-width: 700px) { .app{padding:12px;} .header{flex-direction:column;align-items:flex-start;} .header-status{text-align:left;} .team-grid,.bid-grid,.control-grid,.action-grid{grid-template-columns:1fr;} .form-row{flex-direction:column;} .team-setting-row{grid-template-columns:1fr;} .current-player-name{font-size:36px;} .timer-number{font-size:64px;} }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="header-title">
+      <h1>경매내전 프로그램</h1>
+      <p>일반 경매 전용 · 카운트다운 · 빠른 입찰 조작</p>
+    </div>
+    <div class="header-status">
+      <div>Version: <strong>v11.2</strong></div>
+      <div>Mode: <strong>일반 경매</strong></div>
+      <div id="lastUpdated">Updated: -</div>
+    </div>
+  </header>
+
+  <main class="top-layout">
+    <section class="auction-row">
+      <section class="panel">
+      <h2 class="panel-title"><span>현재 경매 매물</span><span class="auction-counts"><span class="auction-count-badge">남은 매물 <strong id="remainingPlayerCount">0</strong>명</span><span class="auction-count-badge unsold">유찰 매물 <strong id="unsoldPlayerCount">0</strong>명</span></span></h2>
+      <div id="currentAuctionBox" class="auction-current empty">현재 경매 중인 매물이 없습니다.</div>
+      </section>
+
+      <section class="panel">
+      <h2 class="panel-title">경매 조작 <span class="panel-subtitle">입찰 시 카운트 자동 초기화</span></h2>
+      <div class="control-panel-grid">
+        <div class="timer-display">
+          <div id="timerNumber" class="timer-number">10</div>
+          <div class="timer-label">초</div>
+          <div id="timerStatus" class="timer-status">정지</div>
+        </div>
+        <div>
+          <div class="form-row">
+            <select id="sellTeamSelect"><option value="">낙찰 팀 선택</option></select>
+            <input id="sellPriceInput" type="number" min="0" placeholder="현재 입찰가" />
+          </div>
+
+          <div class="bid-grid">
+            <button class="primary big bid-increase-btn" data-amount="10">+10P</button>
+            <button class="primary big bid-increase-btn" data-amount="20">+20P</button>
+            <button class="primary big bid-increase-btn" data-amount="50">+50P</button>
+            <button class="primary big bid-increase-btn" data-amount="100">+100P</button>
+          </div>
+
+          <div style="height:10px"></div>
+
+          <div class="form-row">
+            <input id="timerSecondsInput" type="number" min="1" max="999" value="10" placeholder="카운트 초" />
+          </div>
+
+          <div class="control-grid">
+            <button id="btnTimerStart" class="success">카운트 시작</button>
+            <button id="btnTimerPause" class="warning">정지</button>
+            <button id="btnTimerReset">카운트 초기화</button>
+            <button id="btnBidReset">입찰가 초기화</button>
+          </div>
+
+          <div style="height:10px"></div>
+
+          <div class="action-grid">
+            <button id="btnPickNext" class="primary big">다음 매물</button>
+            <button id="btnUnsold" class="warning big">유찰 처리</button>
+            <button id="btnSell" class="success big">바로 낙찰</button>
+          </div>
+
+          <div class="quick-note">
+            일반 대기 매물이 남아있으면 일반 매물을 먼저 뽑고, 대기 매물이 모두 끝난 뒤에는 유찰 매물이 자동으로 재경매에 등장합니다.
+          </div>
+        </div>
+      </div>
+      </section>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">팀 현황판 <span class="panel-subtitle">포인트 / 팀장 / 낙찰 선수</span></h2>
+      <div id="teamGrid" class="team-grid"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">팀 / 경매 설정 <span class="panel-subtitle">팀장 · 팀별 포인트 · 인원 설정</span></h2>
+      <div class="form-row">
+        <input id="settingTeamCountInput" type="number" min="2" max="12" placeholder="팀 수" />
+      </div>
+      <div class="form-row"><input id="settingMaxPlayersInput" type="number" min="1" max="20" placeholder="팀 최대 인원(기본 4, 팀장 포함)" /></div>
+      <div class="control-grid">
+        <button id="btnApplySettings" class="primary">설정 적용</button>
+        <button id="btnResetTeamPoints" class="warning">팀 포인트 초기화</button>
+      </div>
+      <div id="teamSettingList" class="team-setting-list"></div>
+      <p class="small-text">팀별 시작 포인트를 각각 입력할 수 있습니다. 경매만 다시 시작하거나 포인트 초기화 시 각 팀의 개별 시작 포인트로 복구됩니다. 팀 최대 인원은 팀장 포함 기준입니다.</p>
+    </section>
+  </main>
+
+  <section class="panel bottom-list">
+    <h2 class="panel-title">경매 로그 <span class="panel-subtitle">낙찰 / 유찰 / 입찰</span></h2>
+    <div id="logList" class="log-list"></div>
+  </section>
+
+  <section class="panel">
+    <h2 class="panel-title">선수 등록 <span class="panel-subtitle">양식: 닉네임 / 티어 / 주포지션 / 부포지션</span></h2>
+    <div class="main-layout">
+      <div>
+        <div class="form-row">
+          <input id="playerNameInput" placeholder="닉네임" />
+          <input id="playerTierInput" placeholder="티어 예: G1" />
+          <input id="playerPositionInput" placeholder="주포지션" />
+          <input id="playerSubPositionInput" placeholder="부포지션" />
+        </div>
+        <button id="btnAddPlayer" class="primary full">선수 추가</button>
+      </div>
+      <div>
+        <textarea id="bulkPlayerTextarea" rows="5" placeholder="닉네임/티어/포지션/부포지션&#10;지배좌/E2/MID/SUP&#10;정글왕/P1/JGL/TOP&#10;&#10;엑셀에서 복사한 표도 지원: 닉네임  티어  포지션  부포지션"></textarea>
+        <div style="height:10px"></div>
+        <div class="control-grid">
+          <button id="btnPreviewBulkPlayers" class="primary">명단 미리보기</button>
+          <button id="btnImportBulkPlayers" class="success">일괄 등록</button>
+          <button id="btnClearBulkInput">입력창 비우기</button>
+          <button id="btnReplaceAllPlayers" class="danger">전체 삭제 후 등록</button>
+          <button id="btnDownloadPlayerTemplate">엑셀 양식 다운로드</button>
+          <button id="btnUploadPlayerFile" class="primary">엑셀/CSV 업로드</button>
+        </div>
+        <input id="playerFileInput" type="file" accept=".xlsx,.csv,.tsv,.txt" style="display:none" />
+        <div id="bulkPreviewBox" class="bulk-preview-box">붙여넣은 명단을 미리보기하면 여기에 결과가 표시됩니다.<br>지원 형식: 닉네임/티어/포지션/부포지션 또는 엑셀 표 복사 붙여넣기. 선수 리스트에서 팀장 제외 체크 시 매물로 나오지 않습니다.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel bottom-list">
+    <h2 class="panel-title">선수 / 매물 리스트 <span class="panel-subtitle">수정 / 삭제 가능</span></h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>팀장 제외</th><th>상태</th><th>닉네임</th><th>티어</th><th>주포지션</th><th>부포지션</th><th>낙찰팀</th><th>낙찰가</th><th>관리</th></tr></thead>
+        <tbody id="playerTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel bottom-list">
+    <h2 class="panel-title">데이터 관리 <span class="panel-subtitle">백업 / 복원 / 내보내기</span></h2>
+    <div class="control-grid">
+      <button id="btnSave">수동 저장</button>
+      <button id="btnReload">불러오기</button>
+      <button id="btnBackupJson" class="primary">JSON 백업</button>
+      <button id="btnRestoreJson" class="warning">JSON 복원</button>
+      <button id="btnExportPlayerListCsv">선수명단 CSV</button>
+      <button id="btnExportResultCsv" class="success">최종 결과 CSV</button>
+      <button id="btnRestartAuction" class="warning">경매만 다시 시작</button>
+      <button id="btnClearAllPlayers" class="danger">전체명단 삭제</button>
+      <button id="btnReset" class="danger">전체 초기화</button>
+    </div>
+    <input id="restoreJsonInput" type="file" accept="application/json,.json" style="display:none" />
+    <div class="bulk-preview-box"><strong>데이터 관리 기능 설명</strong><br>수동 저장: 현재 내용을 브라우저에 저장합니다.<br>불러오기: 브라우저에 저장된 내용을 다시 불러옵니다.<br>JSON 백업: 팀/선수/입찰/로그 전체를 백업 파일로 저장합니다.<br>JSON 복원: 백업 JSON 파일로 현재 데이터를 교체합니다.<br>선수명단 CSV: 닉네임/티어/주포지션/부포지션 명단을 엑셀에서 열 수 있게 다운로드합니다.<br>최종 결과 CSV: 경매 종료 후 팀별 낙찰 결과를 엑셀용으로 저장합니다.<br>경매만 다시 시작: 선수명단·팀명·팀장·설정은 유지하고, 낙찰/유찰 상태·팀 포인트·경매 로그만 초기화합니다.<br>전체명단 삭제: 선수명단과 경매 진행기록을 모두 지우고 빈 명단으로 만듭니다.<br>전체 초기화: 모든 진행 내용을 지우고 예시 매물로 초기화합니다.</div>
+  </section>
+
+  <div id="messageBar" class="message-bar">준비 중...</div>
+</div>
+
+<script>
+const APP_STORAGE_KEY = "healingq_auction_program_v7";
+let timerInterval = null;
+
+const SAMPLE_PLAYERS = [
+  ["지배좌", "E2", "MID", "SUP"], ["정글왕", "P1", "JGL", "TOP"], ["탑신병자", "G1", "TOP", "JGL"], ["서폿장인", "S1", "SUP", "ADC"], ["원딜캐리", "P2", "ADC", "MID"],
+  ["한타대장", "E1", "TOP", "SUP"], ["백도어전문", "G2", "TOP", "MID"], ["시야장악", "S2", "SUP", "JGL"], ["용싸움콜", "P3", "JGL", "MID"], ["후반보험", "E3", "ADC", "SUP"],
+  ["라인전깡패", "P1", "MID", "TOP"], ["국밥탑", "G3", "TOP", "SUP"], ["갱킹머신", "P2", "JGL", "SUP"], ["로밍장인", "E4", "SUP", "MID"], ["카이팅왕", "P4", "ADC", "MID"],
+  ["오브젝트콜", "E2", "JGL", "SUP"], ["스플릿장인", "D4", "TOP", "MID"], ["메이지유저", "G4", "MID", "ADC"], ["유틸서폿", "S3", "SUP", "MID"], ["폭딜원딜", "E1", "ADC", "JGL"],
+  ["탱커전문", "S4", "TOP", "SUP"], ["암살자유저", "P1", "MID", "JGL"], ["초반설계", "E3", "JGL", "TOP"], ["이니시담당", "G1", "SUP", "JGL"], ["성장형원딜", "S1", "ADC", "MID"],
+  ["사이드운영", "E4", "TOP", "MID"], ["육식정글", "D3", "JGL", "TOP"], ["안정형미드", "S2", "MID", "SUP"], ["그랩장인", "G2", "SUP", "TOP"], ["라인관리", "E2", "ADC", "SUP"],
+  ["탑칼챔", "D2", "TOP", "MID"], ["초식정글", "S3", "JGL", "SUP"], ["한방콤보", "G3", "MID", "JGL"], ["세이브서폿", "E3", "SUP", "ADC"], ["캐리원딜", "D1", "ADC", "MID"],
+  ["버티기장인", "S4", "TOP", "JGL"], ["강타싸움", "M1", "JGL", "TOP"], ["운영미드", "GM1", "MID", "SUP"], ["이니시서폿", "G4", "SUP", "JGL"], ["후반캐리", "C1", "ADC", "MID"]
+];
+
+function nowISO(){ return new Date().toISOString(); }
+function escapeHTML(value){ return String(value ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;"); }
+function formatDateTime(value){ if(!value) return "-"; try { return new Date(value).toLocaleString("ko-KR"); } catch { return "-"; } }
+function cloneState(source){ return JSON.parse(JSON.stringify(source)); }
+function normalizeText(value){ return String(value ?? "").trim(); }
+function createId(prefix){ return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2,8)}`; }
+function makePlayer(data){ return { id:createId("player"), name:normalizeText(data.name), tier:normalizeText(data.tier), position:normalizeText(data.position), subPosition:normalizeText(data.subPosition), isCaptainExcluded:!!data.isCaptainExcluded, status:"WAITING", soldToTeamId:null, soldPrice:0 }; }
+function samplePlayers(){ return SAMPLE_PLAYERS.map(row => makePlayer({ name:row[0], tier:row[1], position:row[2], subPosition:row[3] })); }
+function createLog(type, payload={}){ state.auction.history.push({ type, ...payload, createdAt:nowISO() }); }
+
+function createInitialState(options={}){
+  const maxTeams = Number(options.maxTeams) || 6;
+  const initialPoint = Number(options.initialPoint) || 1000;
+  const maxPlayersPerTeam = Number(options.maxPlayersPerTeam) || 4;
+  const timerDefaultSeconds = Number(options.timerDefaultSeconds) || 10;
+  const teams = Array.from({ length:maxTeams }, (_, index) => ({ id:`team_${index+1}`, name:`${index+1}팀`, captainName:"", initialPoint, point:initialPoint, playerIds:[] }));
+  return {
+    meta:{ appName:"경매내전 프로그램", version:"v11.2", createdAt:nowISO(), updatedAt:nowISO() },
+    settings:{ maxTeams, initialPoint, maxPlayersPerTeam, timerDefaultSeconds },
+    teams,
+    players:samplePlayers(),
+    auction:{ status:"idle", currentPlayerId:null, currentBid:0, history:[], soldPlayerIds:[], unsoldPlayerIds:[], skippedPlayerIds:[], timerRemaining:timerDefaultSeconds, timerRunning:false },
+    ui:{ message:"예시 매물 40명이 등록되었습니다." }
+  };
+}
+
+let state = createInitialState();
+
+function validateAndRepairState(input){
+  const fallback = createInitialState();
+  const safeInput = input && typeof input === "object" ? input : {};
+  const repaired = {
+    ...fallback,
+    ...safeInput,
+    meta:{ ...fallback.meta, ...(safeInput.meta || {}), version:"v11.2", updatedAt:nowISO() },
+    settings:{ ...fallback.settings, ...(safeInput.settings || {}) },
+    teams:Array.isArray(safeInput.teams) ? safeInput.teams : fallback.teams,
+    players:Array.isArray(safeInput.players) ? safeInput.players : fallback.players,
+    auction:{ ...fallback.auction, ...(safeInput.auction || {}) },
+    ui:{ ...fallback.ui, ...(safeInput.ui || {}) }
+  };
+  repaired.settings.maxTeams = Number.isInteger(Number(repaired.settings.maxTeams)) ? Number(repaired.settings.maxTeams) : repaired.teams.length;
+  repaired.settings.initialPoint = Number.isFinite(Number(repaired.settings.initialPoint)) ? Number(repaired.settings.initialPoint) : 1000;
+  repaired.settings.maxPlayersPerTeam = Number.isInteger(Number(repaired.settings.maxPlayersPerTeam)) ? Number(repaired.settings.maxPlayersPerTeam) : 4;
+  repaired.settings.timerDefaultSeconds = Number.isInteger(Number(repaired.settings.timerDefaultSeconds)) && Number(repaired.settings.timerDefaultSeconds) > 0 ? Number(repaired.settings.timerDefaultSeconds) : 10;
+  repaired.teams = repaired.teams.map((team,index)=>({
+    id:team.id || `team_${index+1}`,
+    name:team.name || `${index+1}팀`,
+    captainName:team.captainName || "",
+    initialPoint:Number.isFinite(Number(team.initialPoint)) ? Number(team.initialPoint) : repaired.settings.initialPoint,
+    point:Number.isFinite(Number(team.point)) ? Number(team.point) : (Number.isFinite(Number(team.initialPoint)) ? Number(team.initialPoint) : repaired.settings.initialPoint),
+    playerIds:Array.isArray(team.playerIds) ? team.playerIds : []
+  }));
+  repaired.players = repaired.players.map((player,index)=>({
+    id:player.id || `player_${index+1}`,
+    name:player.name || "",
+    tier:player.tier || "",
+    position:player.position || "",
+    subPosition:player.subPosition || "",
+    isCaptainExcluded:!!player.isCaptainExcluded,
+    status:["WAITING","ON_AUCTION","SOLD","UNSOLD","SKIPPED"].includes(player.status) ? (player.status === "SKIPPED" ? "UNSOLD" : player.status) : "WAITING",
+    soldToTeamId:player.soldToTeamId || null,
+    soldPrice:Number.isFinite(Number(player.soldPrice)) ? Number(player.soldPrice) : 0
+  }));
+  repaired.auction.timerRemaining = Number.isFinite(Number(repaired.auction.timerRemaining)) ? Number(repaired.auction.timerRemaining) : repaired.settings.timerDefaultSeconds;
+  repaired.auction.currentBid = Number.isFinite(Number(repaired.auction.currentBid)) ? Number(repaired.auction.currentBid) : 0;
+  repaired.auction.timerRunning = false;
+  repaired.auction.unsoldPlayerIds = Array.isArray(repaired.auction.unsoldPlayerIds) ? repaired.auction.unsoldPlayerIds : (Array.isArray(repaired.auction.skippedPlayerIds) ? repaired.auction.skippedPlayerIds : []);
+  repaired.auction.skippedPlayerIds = repaired.auction.unsoldPlayerIds;
+  return repaired;
+}
+
+function saveState(){ state.meta.updatedAt = nowISO(); localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(state)); renderApp(); }
+function loadState(){ stopTimer(false); const raw = localStorage.getItem(APP_STORAGE_KEY); if(!raw){ state=createInitialState(); saveState(); return state; } try { state=validateAndRepairState(JSON.parse(raw)); saveState(); return state; } catch(e){ state=createInitialState(); saveState(); return state; } }
+function resetState(){ stopTimer(false); state=createInitialState(); saveState(); return state; }
+function restartAuctionOnly(){
+  stopTimer(false);
+  state.players.forEach(player => {
+    player.status="WAITING";
+    player.soldToTeamId=null;
+    player.soldPrice=0;
+  });
+  state.teams.forEach(team => {
+    team.playerIds=[];
+    team.point=Number.isFinite(Number(team.initialPoint)) ? Number(team.initialPoint) : state.settings.initialPoint;
+  });
+  state.auction={ status:"idle", currentPlayerId:null, currentBid:0, history:[], soldPlayerIds:[], unsoldPlayerIds:[], skippedPlayerIds:[], timerRemaining:state.settings.timerDefaultSeconds, timerRunning:false };
+  state.ui.message=`경매를 처음부터 다시 시작합니다. 선수명단 ${state.players.length}명과 팀 설정은 유지되었습니다.`;
+  saveState();
+  return state;
+}
+function clearAllPlayers(){
+  stopTimer(false);
+  state.players=[];
+  state.teams.forEach(team => { team.playerIds=[]; team.point=Number.isFinite(Number(team.initialPoint)) ? Number(team.initialPoint) : state.settings.initialPoint; });
+  state.auction={ status:"idle", currentPlayerId:null, currentBid:0, history:[], soldPlayerIds:[], unsoldPlayerIds:[], skippedPlayerIds:[], timerRemaining:state.settings.timerDefaultSeconds, timerRunning:false };
+  state.ui.message="전체 선수명단을 삭제했습니다. 예시명단은 추가되지 않았습니다.";
+  saveState();
+  return state;
+}
+function setErrorMessage(error){ const message = error instanceof Error ? error.message : String(error); state.ui.message = `오류: ${message}`; saveState(); }
+
+function getPlayerById(id){ return state.players.find(player => player.id === id) || null; }
+function getTeamById(id){ return state.teams.find(team => team.id === id) || null; }
+function getCurrentPlayer(){ return state.auction.currentPlayerId ? getPlayerById(state.auction.currentPlayerId) : null; }
+function getWaitingPlayers(){ return state.players.filter(player => player.status === "WAITING" && !player.isCaptainExcluded); }
+function getUnsoldPlayers(){ return state.players.filter(player => (player.status === "UNSOLD" || player.status === "SKIPPED") && !player.isCaptainExcluded); }
+function hasNextAuctionPlayer(){ return getWaitingPlayers().length > 0 || getUnsoldPlayers().length > 0; }
+function hasAuctionProgress(){ return state.players.some(player => ["ON_AUCTION","SOLD","UNSOLD","SKIPPED"].includes(player.status)) || state.auction.history.length > 0; }
+function hasTeamAssignedPlayers(){ return state.teams.some(team => team.playerIds && team.playerIds.length > 0); }
+function canChangeDangerousSettings(){ return !hasAuctionProgress() && !hasTeamAssignedPlayers(); }
+function isAuctionFinished(){ return state.players.length > 0 && getWaitingPlayers().length === 0 && getUnsoldPlayers().length === 0 && !state.auction.currentPlayerId; }
+function updateAuctionFinishedStatusIfNeeded(){ if(isAuctionFinished()){ state.auction.status = "finished"; state.ui.message = "모든 매물의 경매가 종료되었습니다."; } else if(!state.auction.currentPlayerId && hasNextAuctionPlayer()){ state.auction.status = "idle"; } }
+
+function addPlayer(playerData){
+  const name = normalizeText(playerData.name);
+  if(!name) throw new Error("선수 닉네임을 입력하세요.");
+  if(state.players.some(player => player.name === name)) throw new Error(`이미 등록된 닉네임입니다: ${name}`);
+  const player = makePlayer({ name, tier:playerData.tier, position:playerData.position, subPosition:playerData.subPosition });
+  state.players.push(player);
+  state.ui.message = `${player.name} 선수가 추가되었습니다.`;
+  saveState();
+  return player;
+}
+
+function pickNextPlayer(){
+  if(state.auction.currentPlayerId) throw new Error("현재 경매 중인 매물이 있습니다. 먼저 낙찰 또는 유찰 처리하세요.");
+
+  const waiting = getWaitingPlayers();
+  const unsold = getUnsoldPlayers();
+
+  if(waiting.length === 0 && unsold.length === 0){
+    state.auction.status="finished";
+    state.ui.message="더 이상 남은 매물이 없습니다. 경매가 종료되었습니다.";
+    saveState();
+    return null;
+  }
+
+  const isReAuction = waiting.length === 0 && unsold.length > 0;
+  const pool = isReAuction ? unsold : waiting;
+  const selected = pool[Math.floor(Math.random() * pool.length)];
+
+  selected.status = "ON_AUCTION";
+  state.auction.currentPlayerId = selected.id;
+  state.auction.currentBid = 0;
+  state.auction.status = "running";
+  resetTimer(false, false);
+
+  createLog(isReAuction ? "PICKED_UNSOLD" : "PICKED", { playerId:selected.id, playerName:selected.name });
+  state.ui.message = isReAuction
+    ? `${selected.name} 선수가 유찰 재경매 매물로 선택되었습니다.`
+    : `${selected.name} 선수가 경매 매물로 선택되었습니다.`;
+  saveState();
+  return selected;
+}
+
+function sellCurrentPlayer(teamId, price){
+  const player = getCurrentPlayer();
+  if(!player) throw new Error("현재 경매 중인 선수가 없습니다.");
+  const team = getTeamById(teamId);
+  if(!team) throw new Error("낙찰 팀을 선택하세요.");
+  const finalPrice = Number(price);
+  if(!Number.isInteger(finalPrice) || finalPrice < 0) throw new Error("낙찰가는 0 이상의 정수여야 합니다.");
+  if(team.point < finalPrice) throw new Error(`${team.name}의 포인트가 부족합니다. 현재 ${team.point}P`);
+  const currentRosterCount = team.playerIds.length + (team.captainName ? 1 : 0);
+  if(currentRosterCount >= state.settings.maxPlayersPerTeam) throw new Error(`${team.name}은 이미 최대 인원 ${state.settings.maxPlayersPerTeam}명을 채웠습니다. 팀장 포함 기준입니다.`);
+  stopTimer(false);
+  team.point -= finalPrice;
+  team.playerIds.push(player.id);
+  player.status = "SOLD";
+  player.soldToTeamId = team.id;
+  player.soldPrice = finalPrice;
+  if(!state.auction.soldPlayerIds.includes(player.id)) state.auction.soldPlayerIds.push(player.id);
+  state.auction.unsoldPlayerIds = (state.auction.unsoldPlayerIds || []).filter(id => id !== player.id);
+  state.auction.skippedPlayerIds = state.auction.unsoldPlayerIds;
+  createLog("SOLD", { playerId:player.id, playerName:player.name, teamId:team.id, teamName:team.name, price:finalPrice });
+  state.auction.currentPlayerId = null;
+  state.auction.currentBid = 0;
+  state.auction.status = "idle";
+  state.ui.message = `${player.name} 선수가 ${team.name}에 ${finalPrice}P로 낙찰되었습니다.`;
+  updateAuctionFinishedStatusIfNeeded();
+  saveState();
+  return { player, team };
+}
+
+function markCurrentPlayerUnsold(){
+  const player = getCurrentPlayer();
+  if(!player) throw new Error("현재 경매 중인 선수가 없습니다.");
+  stopTimer(false);
+  player.status = "UNSOLD";
+  if(!state.auction.unsoldPlayerIds.includes(player.id)) state.auction.unsoldPlayerIds.push(player.id);
+  state.auction.skippedPlayerIds = state.auction.unsoldPlayerIds;
+  createLog("UNSOLD", { playerId:player.id, playerName:player.name });
+  state.auction.currentPlayerId = null;
+  state.auction.currentBid = 0;
+  state.auction.status = "idle";
+  state.ui.message = `${player.name} 선수가 유찰 처리되었습니다.`;
+  updateAuctionFinishedStatusIfNeeded();
+  saveState();
+  return player;
+}
+const skipCurrentPlayer = markCurrentPlayerUnsold;
+
+function readTimerDefaultFromInput(){
+  const inputValue = Number(document.getElementById("timerSecondsInput")?.value || state.settings.timerDefaultSeconds || 10);
+  const seconds = Number.isInteger(inputValue) && inputValue > 0 ? Math.min(inputValue, 999) : 10;
+  state.settings.timerDefaultSeconds = seconds;
+  return seconds;
+}
+function stopTimer(shouldSave=true){ if(timerInterval) clearInterval(timerInterval); timerInterval=null; state.auction.timerRunning=false; if(shouldSave) saveState(); }
+function resetTimer(shouldSave=true, stop=true){ if(stop) stopTimer(false); state.auction.timerRemaining = readTimerDefaultFromInput(); if(shouldSave) saveState(); }
+function startTimer(){
+  if(!getCurrentPlayer()) throw new Error("현재 경매 중인 선수가 없습니다.");
+  if(timerInterval) clearInterval(timerInterval);
+  if(state.auction.timerRemaining <= 0) state.auction.timerRemaining = readTimerDefaultFromInput();
+  state.auction.timerRunning = true;
+  timerInterval = setInterval(() => {
+    state.auction.timerRemaining -= 1;
+    if(state.auction.timerRemaining <= 0){
+      state.auction.timerRemaining = 0;
+      stopTimer(false);
+      const player = getCurrentPlayer();
+      createLog("TIMER_ENDED", { playerId:player?.id, playerName:player?.name });
+      state.ui.message = "카운트 종료! 낙찰 또는 유찰을 처리하세요.";
+    }
+    saveState();
+  }, 1000);
+  state.ui.message = "카운트가 시작되었습니다.";
+  saveState();
+}
+function pauseTimer(){ stopTimer(false); state.ui.message="카운트가 정지되었습니다."; saveState(); }
+function restartTimerAfterBid(){ resetTimer(false, true); startTimer(); }
+function increaseBid(amount){
+  if(!getCurrentPlayer()) throw new Error("현재 경매 중인 선수가 없습니다.");
+  const inc = Number(amount);
+  if(!Number.isInteger(inc) || inc <= 0) throw new Error("입찰 증가 금액이 올바르지 않습니다.");
+  state.auction.currentBid += inc;
+  createLog("BID_INCREASED", { amount:inc, currentBid:state.auction.currentBid, playerName:getCurrentPlayer().name });
+  state.ui.message = `입찰가 +${inc}P / 현재 ${state.auction.currentBid}P / 카운트 자동 초기화`;
+  restartTimerAfterBid();
+}
+function resetBid(){ if(!getCurrentPlayer()) throw new Error("현재 경매 중인 선수가 없습니다."); state.auction.currentBid = 0; state.ui.message="입찰가가 초기화되었습니다."; saveState(); }
+
+function applyTeamCount(newTeamCount){
+  const count = Number(newTeamCount);
+  if(!Number.isInteger(count) || count < 2 || count > 12) throw new Error("팀 수는 2~12 사이의 정수여야 합니다.");
+  if(!canChangeDangerousSettings()) throw new Error("경매가 이미 진행되어 팀 수를 변경할 수 없습니다.");
+  const next = [];
+  for(let i=0;i<count;i++) next.push(state.teams[i] || { id:`team_${i+1}`, name:`${i+1}팀`, captainName:"", initialPoint:state.settings.initialPoint, point:state.settings.initialPoint, playerIds:[] });
+  state.teams = next; state.settings.maxTeams = count;
+}
+function applyMaxPlayersPerTeam(value){
+  const maxPlayers = Number(value);
+  if(!Number.isInteger(maxPlayers) || maxPlayers <= 0 || maxPlayers > 20) throw new Error("팀 최대 인원은 1~20 사이의 정수여야 합니다.");
+  const currentMax = Math.max(0, ...state.teams.map(team => team.playerIds.length));
+  if(maxPlayers < currentMax) throw new Error(`이미 ${currentMax}명을 보유한 팀이 있어 줄일 수 없습니다.`);
+  state.settings.maxPlayersPerTeam = maxPlayers;
+}
+function applyAuctionSettings({ teamCount, maxPlayersPerTeam, teamInitialPoints={} }){
+  applyTeamCount(teamCount);
+
+  state.teams.forEach(team => {
+    if(Object.prototype.hasOwnProperty.call(teamInitialPoints, team.id)){
+      const point=Number(teamInitialPoints[team.id]);
+      if(!Number.isInteger(point) || point < 0 || point > 999999) throw new Error(`${team.name}의 시작 포인트는 0~999999 사이의 정수여야 합니다.`);
+      team.initialPoint=point;
+      team.point=point;
+    }
+  });
+
+  applyMaxPlayersPerTeam(maxPlayersPerTeam);
+  readTimerDefaultFromInput();
+  createLog("SETTINGS_UPDATED", { teamCount:state.settings.maxTeams, teamInitialPoints:state.teams.map(team=>({teamId:team.id, point:team.initialPoint})), maxPlayersPerTeam:state.settings.maxPlayersPerTeam, timerDefaultSeconds:state.settings.timerDefaultSeconds });
+  state.ui.message = `설정이 저장되었습니다. 팀별 시작 포인트가 각각 적용되었습니다. / 최대 ${state.settings.maxPlayersPerTeam}명 / 카운트 ${state.settings.timerDefaultSeconds}초`;
+  saveState();
+}
+function resetTeamPoints(){ if(hasAuctionProgress()) throw new Error("경매 기록이 있어 팀 포인트를 초기화할 수 없습니다."); state.teams.forEach(team => team.point = Number.isFinite(Number(team.initialPoint)) ? Number(team.initialPoint) : state.settings.initialPoint); state.ui.message="각 팀의 개별 시작 포인트로 초기화되었습니다."; saveState(); }
+function updateTeamName(teamId, name){ const team=getTeamById(teamId); if(!team) throw new Error("팀을 찾을 수 없습니다."); team.name=normalizeText(name) || team.name; state.ui.message=`${team.name} 팀명이 저장되었습니다.`; saveState(); }
+function updateCaptain(teamId, captain){ const team=getTeamById(teamId); if(!team) throw new Error("팀을 찾을 수 없습니다."); team.captainName=normalizeText(captain); state.ui.message=`${team.name} 팀장이 저장되었습니다.`; saveState(); }
+function updateTeamInitialPoint(teamId, value){ const team=getTeamById(teamId); if(!team) throw new Error("팀을 찾을 수 없습니다."); if(hasAuctionProgress() || hasTeamAssignedPlayers()) throw new Error("경매가 진행된 뒤에는 팀별 시작 포인트를 변경할 수 없습니다. 경매만 다시 시작한 후 변경하세요."); const point=Number(value); if(!Number.isInteger(point) || point < 0 || point > 999999) throw new Error("팀별 시작 포인트는 0~999999 사이의 정수여야 합니다."); team.initialPoint=point; team.point=point; state.ui.message=`${team.name} 시작 포인트를 ${point}P로 저장했습니다.`; saveState(); }
+function toggleCaptainExcluded(playerId, checked){
+  const player=getPlayerById(playerId);
+  if(!player) throw new Error("선수를 찾을 수 없습니다.");
+  if(player.status === "ON_AUCTION") throw new Error("현재 경매 중인 선수는 팀장 제외로 변경할 수 없습니다.");
+  if(player.status === "SOLD") throw new Error("이미 낙찰된 선수는 팀장 제외로 변경할 수 없습니다.");
+  player.isCaptainExcluded = !!checked;
+  state.ui.message = player.isCaptainExcluded ? `${player.name} 선수를 팀장으로 체크해 매물 추첨에서 제외했습니다.` : `${player.name} 선수의 팀장 제외 체크를 해제했습니다.`;
+  createLog("CAPTAIN_EXCLUDE_CHANGED", { playerId:player.id, playerName:player.name, enabled:player.isCaptainExcluded });
+  saveState();
+  return player;
+}
+
+function updatePlayer(playerId, data){
+  const player=getPlayerById(playerId);
+  if(!player) throw new Error("선수를 찾을 수 없습니다.");
+  const nextName=normalizeText(data.name);
+  if(!nextName) throw new Error("닉네임을 입력하세요.");
+  const duplicated=state.players.some(item => item.id !== playerId && normalizeText(item.name) === nextName);
+  if(duplicated) throw new Error(`이미 등록된 닉네임입니다: ${nextName}`);
+  player.name=nextName;
+  player.tier=normalizeText(data.tier);
+  player.position=normalizeText(data.position);
+  player.subPosition=normalizeText(data.subPosition);
+  state.ui.message=`${player.name} 선수 정보가 수정되었습니다.`;
+  createLog("PLAYER_UPDATED", { playerId:player.id, playerName:player.name });
+  saveState();
+  return player;
+}
+
+function deletePlayer(playerId){
+  const player=getPlayerById(playerId);
+  if(!player) throw new Error("선수를 찾을 수 없습니다.");
+  stopTimer(false);
+
+  if(player.soldToTeamId){
+    const team=getTeamById(player.soldToTeamId);
+    if(team){
+      team.playerIds=(team.playerIds || []).filter(id => id !== player.id);
+      team.point += Number(player.soldPrice || 0);
+    }
+  }
+
+  if(state.auction.currentPlayerId === player.id){
+    state.auction.currentPlayerId = null;
+    state.auction.currentBid = 0;
+    state.auction.status = "idle";
+  }
+
+  state.auction.soldPlayerIds=(state.auction.soldPlayerIds || []).filter(id => id !== player.id);
+  state.auction.unsoldPlayerIds=(state.auction.unsoldPlayerIds || []).filter(id => id !== player.id);
+  state.auction.skippedPlayerIds=state.auction.unsoldPlayerIds;
+  state.players=state.players.filter(item => item.id !== player.id);
+
+  createLog("PLAYER_DELETED", { playerId:player.id, playerName:player.name });
+  state.ui.message=`${player.name} 선수를 삭제했습니다.`;
+  updateAuctionFinishedStatusIfNeeded();
+  saveState();
+  return player;
+}
+
+function openEditPlayerPrompt(playerId){
+  const player=getPlayerById(playerId);
+  if(!player) throw new Error("선수를 찾을 수 없습니다.");
+  const raw=prompt("닉네임/티어/주포지션/부포지션 형식으로 수정하세요.", `${player.name}/${player.tier || ""}/${player.position || ""}/${player.subPosition || ""}`);
+  if(raw === null) return;
+  const columns=splitBulkLine(raw);
+  updatePlayer(playerId, {
+    name:columns[0] || "",
+    tier:columns[1] || "",
+    position:columns[2] || "",
+    subPosition:columns[3] || ""
+  });
+}
+
+function splitBulkLine(line){
+  const raw=String(line ?? "").trim();
+  if(raw.includes("\t")) return raw.split("\t").map(normalizeText);
+  if(raw.includes("/")) return raw.split("/").map(normalizeText);
+  if(raw.includes(",")) return raw.split(",").map(normalizeText);
+  return raw.split(/\s{2,}/).map(normalizeText);
+}
+function isHeaderRow(columns){ const joined=columns.join(" ").toLowerCase(); return ["닉네임","이름","name","tier","티어","position","포지션","주포지션","부포지션","sub"].some(keyword => joined.includes(keyword.toLowerCase())); }
+function parseBulkPlayers(rawText, replaceMode=false){
+  const text=String(rawText ?? "").trim();
+  const result={ validPlayers:[], invalidRows:[], duplicatedRows:[], totalRows:0 };
+  if(!text) return result;
+  const existing = new Set(replaceMode ? [] : state.players.map(player => normalizeText(player.name)));
+  const current = new Set();
+  text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).forEach((line,index)=>{
+    const columns=splitBulkLine(line); const rowNumber=index+1;
+    if(rowNumber===1 && isHeaderRow(columns)) return;
+    result.totalRows += 1;
+    const name=normalizeText(columns[0]);
+    const tier=normalizeText(columns[1]);
+    const position=normalizeText(columns[2]);
+    const subPosition=normalizeText(columns[3]);
+    const captainFlag=normalizeText(columns[4]).toUpperCase();
+    const isCaptainExcluded=["Y","YES","TRUE","1","팀장","제외"].includes(captainFlag);
+    if(!name){ result.invalidRows.push({ rowNumber, reason:"닉네임 없음", raw:line }); return; }
+    if(!tier){ result.invalidRows.push({ rowNumber, reason:"티어 없음", name, raw:line }); return; }
+    if(!position){ result.invalidRows.push({ rowNumber, reason:"주포지션 없음", name, raw:line }); return; }
+    if(existing.has(name)){ result.duplicatedRows.push({ rowNumber, reason:"이미 등록된 닉네임", name }); return; }
+    if(current.has(name)){ result.duplicatedRows.push({ rowNumber, reason:"붙여넣은 명단 내부 중복", name }); return; }
+    current.add(name); result.validPlayers.push({ name, tier, position, subPosition, isCaptainExcluded });
+  });
+  return result;
+}
+function addBulkPlayers(rawText){ const parsed=parseBulkPlayers(rawText); if(parsed.validPlayers.length===0) throw new Error("등록 가능한 선수가 없습니다."); parsed.validPlayers.forEach(player => state.players.push(makePlayer(player))); createLog("BULK_IMPORTED", { count:parsed.validPlayers.length }); state.ui.message=`${parsed.validPlayers.length}명이 일괄 등록되었습니다.`; saveState(); return parsed; }
+function replaceAllPlayersWithBulk(rawText){ const parsed=parseBulkPlayers(rawText, true); if(parsed.validPlayers.length===0) throw new Error("등록 가능한 선수가 없습니다."); stopTimer(false); state.players=parsed.validPlayers.map(makePlayer); state.teams.forEach(team => { team.playerIds=[]; team.point=Number.isFinite(Number(team.initialPoint)) ? Number(team.initialPoint) : state.settings.initialPoint; }); state.auction={ status:"idle", currentPlayerId:null, currentBid:0, history:[], soldPlayerIds:[], unsoldPlayerIds:[], skippedPlayerIds:[], timerRemaining:state.settings.timerDefaultSeconds, timerRunning:false }; state.ui.message=`${parsed.validPlayers.length}명으로 명단을 교체했습니다.`; saveState(); return parsed; }
+
+function getStateSummary(){ return { totalPlayers:state.players.length, waiting:getWaitingPlayers().length, onAuction:state.players.filter(p=>p.status==="ON_AUCTION").length, sold:state.players.filter(p=>p.status==="SOLD").length, unsold:getUnsoldPlayers().length }; }
+function renderApp(){ renderHeader(); renderCurrentAuction(); renderTeamSelect(); renderSettingsPanel(); renderTeams(); renderLogs(); renderPlayerTable(); renderBulkPreview(); renderMessage(); updateButtonStates(); }
+function renderHeader(){ document.getElementById("lastUpdated").textContent = `Updated: ${formatDateTime(state.meta.updatedAt)}`; }
+function renderCurrentAuction(){
+  const remainingCount=getWaitingPlayers().length;
+  const unsoldCount=getUnsoldPlayers().length;
+  const remainingEl=document.getElementById("remainingPlayerCount");
+  const unsoldEl=document.getElementById("unsoldPlayerCount");
+  if(remainingEl) remainingEl.textContent=remainingCount;
+  if(unsoldEl) unsoldEl.textContent=unsoldCount;
+  const box=document.getElementById("currentAuctionBox"); const player=getCurrentPlayer();
+  if(!player){ box.className="auction-current empty"; box.innerHTML="현재 경매 중인 매물이 없습니다."; return; }
+  box.className="auction-current";
+  box.innerHTML=`<div class="current-label">현재 경매 중</div><div class="current-player-name">${escapeHTML(player.name)}</div><div class="current-player-meta">${escapeHTML(player.tier || "-")} / 주 ${escapeHTML(player.position || "-")} / 부 ${escapeHTML(player.subPosition || "-")}</div><div class="current-bid-label">현재 입찰가</div><div class="current-bid-display">${escapeHTML(state.auction.currentBid)}P</div>`;
+}
+function renderTeamSelect(){ const select=document.getElementById("sellTeamSelect"); const current=select.value; select.innerHTML=`<option value="">낙찰 팀 선택</option>` + state.teams.map(team => `<option value="${escapeHTML(team.id)}">${escapeHTML(team.name)} / ${escapeHTML(team.point)}P</option>`).join(""); select.value=current; document.getElementById("sellPriceInput").value=state.auction.currentBid; }
+function renderSettingsPanel(){
+  [["settingTeamCountInput",state.settings.maxTeams],["settingMaxPlayersInput",state.settings.maxPlayersPerTeam],["timerSecondsInput",state.settings.timerDefaultSeconds]].forEach(([id,value])=>{ const el=document.getElementById(id); if(el && document.activeElement !== el) el.value=value; });
+  document.getElementById("timerNumber").textContent = state.auction.timerRemaining;
+  document.getElementById("timerStatus").textContent = state.auction.timerRunning ? "진행 중" : "정지";
+  const list=document.getElementById("teamSettingList");
+  list.innerHTML=state.teams.map(team => `<div class="team-setting-row"><div class="team-setting-label">${escapeHTML(team.id)}</div><input class="team-name-setting-input" data-team-id="${escapeHTML(team.id)}" value="${escapeHTML(team.name)}" placeholder="팀명" /><input class="team-captain-setting-input" data-team-id="${escapeHTML(team.id)}" value="${escapeHTML(team.captainName)}" placeholder="팀장명" /><input type="number" min="0" max="999999" class="team-point-setting-input" data-team-id="${escapeHTML(team.id)}" value="${escapeHTML(Number.isFinite(Number(team.initialPoint)) ? team.initialPoint : state.settings.initialPoint)}" placeholder="시작 포인트" ${canChangeDangerousSettings() ? "" : "disabled"} /></div>`).join("");
+}
+function renderTeams(){
+  const grid=document.getElementById("teamGrid");
+  grid.innerHTML=state.teams.map(team => {
+    const players=team.playerIds.map(getPlayerById).filter(Boolean);
+    const items=players.length ? players.map(player => `<div class="team-player-item"><span>${escapeHTML(player.name)} (${escapeHTML(player.tier)}/${escapeHTML(player.position)}/${escapeHTML(player.subPosition || "-")})</span><span>${escapeHTML(player.soldPrice)}P</span></div>`).join("") : `<div class="team-player-empty">아직 낙찰 선수가 없습니다.</div>`;
+    const rosterCount = players.length + (team.captainName ? 1 : 0);
+    return `<div class="team-card"><div class="team-card-header"><div class="team-name">${escapeHTML(team.name)}</div><div class="team-point">${escapeHTML(team.point)}P</div></div><div class="captain">팀장: ${team.captainName ? escapeHTML(team.captainName) : "미지정"} / 인원 ${rosterCount}/${escapeHTML(state.settings.maxPlayersPerTeam)}명</div><div class="team-players">${items}</div></div>`;
+  }).join("");
+}
+function renderLogs(){
+  const list=document.getElementById("logList");
+  if(state.auction.history.length===0){ list.innerHTML=`<div class="log-item">아직 경매 로그가 없습니다.</div>`; return; }
+  list.innerHTML=[...state.auction.history].reverse().slice(0,100).map(log => {
+    let text=log.type;
+    if(log.type==="PICKED") text=`매물 등장 / ${log.playerName}`;
+    if(log.type==="PICKED_UNSOLD") text=`유찰 재경매 / ${log.playerName}`;
+    if(log.type==="BID_INCREASED") text=`입찰 +${log.amount}P / 현재 ${log.currentBid}P`;
+    if(log.type==="SOLD") text=`낙찰 / ${log.playerName} → ${log.teamName} / ${log.price}P`;
+    if(log.type==="UNSOLD" || log.type==="SKIPPED") text=`유찰 / ${log.playerName}`;
+    if(log.type==="TIMER_ENDED") text=`카운트 종료 / ${log.playerName || "현재 매물"}`;
+    if(log.type==="BULK_IMPORTED") text=`일괄 등록 / ${log.count}명`;
+    if(log.type==="SETTINGS_UPDATED") text=`설정 변경 / ${log.teamCount}팀 / 팀별 포인트 / 최대 ${log.maxPlayersPerTeam}명`;
+    if(log.type==="CAPTAIN_EXCLUDE_CHANGED") text=`팀장 제외 ${log.enabled ? "체크" : "해제"} / ${log.playerName}`;
+    if(log.type==="PLAYER_UPDATED") text=`선수 수정 / ${log.playerName}`;
+    if(log.type==="PLAYER_DELETED") text=`선수 삭제 / ${log.playerName}`;
+    return `<div class="log-item"><strong>${escapeHTML(text)}</strong><div class="log-time">${formatDateTime(log.createdAt)}</div></div>`;
+  }).join("");
+}
+function renderPlayerTable(){
+  const tbody=document.getElementById("playerTableBody");
+  if(state.players.length===0){ tbody.innerHTML=`<tr><td colspan="9" style="text-align:center;color:#9ca3af">등록된 선수가 없습니다.</td></tr>`; return; }
+  tbody.innerHTML=state.players.map(player => {
+    const team=player.soldToTeamId ? getTeamById(player.soldToTeamId) : null;
+    const rawStatus=player.status === "SKIPPED" ? "UNSOLD" : player.status;
+    const status=player.isCaptainExcluded && rawStatus !== "SOLD" && rawStatus !== "ON_AUCTION" ? "CAPTAIN" : rawStatus;
+    const statusText={WAITING:"대기",ON_AUCTION:"경매중",SOLD:"낙찰",UNSOLD:"유찰",CAPTAIN:"팀장제외"}[status] || status;
+    const disabled=player.status === "SOLD" || player.status === "ON_AUCTION" ? "disabled" : "";
+    return `<tr>
+      <td class="captain-check-cell"><input type="checkbox" class="captain-exclude-checkbox" data-player-id="${escapeHTML(player.id)}" ${player.isCaptainExcluded ? "checked" : ""} ${disabled} title="체크하면 다음 매물 추첨에서 제외됩니다" /></td>
+      <td><span class="status-badge status-${escapeHTML(status)}">${escapeHTML(statusText)}</span></td>
+      <td>${escapeHTML(player.name)}</td>
+      <td>${escapeHTML(player.tier)}</td>
+      <td>${escapeHTML(player.position)}</td>
+      <td>${escapeHTML(player.subPosition || "-")}</td>
+      <td>${team ? escapeHTML(team.name) : "-"}</td>
+      <td>${player.soldPrice ? escapeHTML(player.soldPrice + "P") : "-"}</td>
+      <td><div class="row-action-buttons"><button class="mini-button edit player-edit-btn" data-player-id="${escapeHTML(player.id)}">수정</button><button class="mini-button delete player-delete-btn" data-player-id="${escapeHTML(player.id)}">삭제</button></div></td>
+    </tr>`;
+  }).join("");
+}
+
+function renderBulkPreview(parsed){
+  const box=document.getElementById("bulkPreviewBox"); if(!box) return;
+  if(!parsed){ return; }
+  const valid=parsed.validPlayers.map((p,i)=>`<div class="preview-player-row bulk-preview-success">${i+1}. ${escapeHTML(p.name)} / ${escapeHTML(p.tier || "-")} / ${escapeHTML(p.position || "-")} / ${escapeHTML(p.subPosition || "-")}</div>`).join("") || `<div class="bulk-preview-warning">등록 가능한 선수가 없습니다.</div>`;
+  const dup=parsed.duplicatedRows.map(row=>`<div class="preview-player-row bulk-preview-warning">${row.rowNumber}행 / ${escapeHTML(row.reason)} / ${escapeHTML(row.name || "")}</div>`).join("");
+  const invalid=parsed.invalidRows.map(row=>`<div class="preview-player-row bulk-preview-error">${row.rowNumber}행 / ${escapeHTML(row.reason)} ${row.name ? "/ " + escapeHTML(row.name) : ""}</div>`).join("");
+  box.innerHTML=`<strong>미리보기</strong><br>전체 ${parsed.totalRows}개 / 등록 가능 ${parsed.validPlayers.length}명 / 중복 ${parsed.duplicatedRows.length}건 / 오류 ${parsed.invalidRows.length}건<div style="margin-top:8px">${valid}${dup}${invalid}</div>`;
+}
+function renderMessage(){ const s=getStateSummary(); document.getElementById("messageBar").innerHTML=`${escapeHTML(state.ui.message)}<br><span class="small-text">전체 ${s.totalPlayers}명 / 대기 ${s.waiting}명 / 경매중 ${s.onAuction}명 / 낙찰 ${s.sold}명 / 유찰 ${s.unsold}명</span>`; }
+function updateButtonStates(){
+  const hasCurrent=!!getCurrentPlayer();
+  const hasNext=hasNextAuctionPlayer();
+  const pickBtn=document.getElementById("btnPickNext");
+  if(pickBtn){
+    pickBtn.disabled = !hasNext || hasCurrent;
+    if(!hasCurrent && getWaitingPlayers().length === 0 && getUnsoldPlayers().length > 0){
+      pickBtn.textContent = "유찰 매물 재경매";
+    } else {
+      pickBtn.textContent = "다음 매물";
+    }
+  }
+  ["btnUnsold","btnSell","btnBidReset","btnTimerStart","btnTimerPause","btnTimerReset","sellTeamSelect","sellPriceInput"].forEach(id => { const el=document.getElementById(id); if(el) el.disabled=!hasCurrent; });
+  document.querySelectorAll(".bid-increase-btn").forEach(btn => btn.disabled=!hasCurrent);
+  document.getElementById("btnResetTeamPoints").disabled=hasAuctionProgress();
+  document.getElementById("settingTeamCountInput").disabled=!canChangeDangerousSettings();
+}
+
+
+function getSafeDateString(){ const d=new Date(); return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}_${String(d.getHours()).padStart(2,"0")}${String(d.getMinutes()).padStart(2,"0")}${String(d.getSeconds()).padStart(2,"0")}`; }
+function downloadTextFile(filename, content, mimeType){ const blob=new Blob([content],{type:mimeType}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+function exportBackupJson(){ downloadTextFile(`clan_auction_backup_${getSafeDateString()}.json`, JSON.stringify({ state:cloneState(state) }, null, 2), "application/json;charset=utf-8"); state.ui.message="JSON 백업을 저장했습니다."; saveState(); }
+function restoreBackupJsonText(text){ const payload=JSON.parse(text); stopTimer(false); state=validateAndRepairState(payload.state || payload); state.ui.message="JSON 백업을 복원했습니다."; saveState(); }
+function toCsv(rows){ return "\uFEFF" + rows.map(row => row.map(value => `"${String(value ?? "").replaceAll('"','""')}"`).join(",")).join("\n"); }
+function exportFinalResultCsv(){ const rows=[["팀명","팀장","시작포인트","남은포인트","사용포인트","선수목록"]]; state.teams.forEach(team => { const players=team.playerIds.map(getPlayerById).filter(Boolean); const spent=players.reduce((sum,p)=>sum+Number(p.soldPrice||0),0); rows.push([team.name, team.captainName, Number.isFinite(Number(team.initialPoint)) ? team.initialPoint : state.settings.initialPoint, team.point, spent, players.map(p=>`${p.name}/${p.tier}/${p.position}/${p.subPosition || "-"}/${p.soldPrice}P`).join(" / ")]); }); const unsold=state.players.filter(p=>p.status==="UNSOLD" || p.status==="SKIPPED"); if(unsold.length){ rows.push([]); rows.push(["유찰 선수","","","","",unsold.map(p=>`${p.name}/${p.tier}/${p.position}/${p.subPosition || "-"}`).join(" / ")]); } downloadTextFile(`clan_auction_result_${getSafeDateString()}.csv`, toCsv(rows), "text/csv;charset=utf-8"); state.ui.message="최종 결과 CSV를 저장했습니다."; saveState(); }
+function exportPlayerListCsv(){ const rows=[["닉네임","티어","주포지션","부포지션","팀장제외"]]; state.players.forEach(p => rows.push([p.name,p.tier,p.position,p.subPosition || "",p.isCaptainExcluded ? "Y" : ""])); downloadTextFile(`clan_auction_players_${getSafeDateString()}.csv`, toCsv(rows), "text/csv;charset=utf-8"); state.ui.message="선수명단 CSV를 저장했습니다."; saveState(); }
+function downloadPlayerTemplateCsv(){ const rows=[["닉네임","티어","주포지션","부포지션","팀장제외"],["지배좌","E2","MID","SUP","Y"],["정글왕","P1","JGL","TOP",""]]; downloadTextFile("clan_auction_player_template.csv", toCsv(rows), "text/csv;charset=utf-8"); state.ui.message="엑셀 입력 양식 CSV를 다운로드했습니다. 엑셀에서 바로 열 수 있습니다."; saveState(); }
+function cellRefToColumnIndex(ref){
+  const letters=String(ref || "").match(/[A-Z]+/i)?.[0] || "A";
+  let index=0;
+  for(const ch of letters.toUpperCase()) index=index*26 + (ch.charCodeAt(0)-64);
+  return index-1;
+}
+async function inflateRaw(uint8){
+  if(typeof DecompressionStream === "undefined") throw new Error("이 브라우저는 XLSX 압축 해제를 지원하지 않습니다. CSV로 저장해서 업로드하세요.");
+  const stream=new Blob([uint8]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+function findZipEntries(buffer){
+  const view=new DataView(buffer);
+  let eocd=-1;
+  for(let i=buffer.byteLength-22; i>=0; i--){ if(view.getUint32(i,true)===0x06054b50){ eocd=i; break; } }
+  if(eocd<0) throw new Error("XLSX 파일 구조를 읽을 수 없습니다.");
+  const entryCount=view.getUint16(eocd+10,true);
+  let offset=view.getUint32(eocd+16,true);
+  const entries=[];
+  const decoder=new TextDecoder("utf-8");
+  for(let i=0;i<entryCount;i++){
+    if(view.getUint32(offset,true)!==0x02014b50) break;
+    const method=view.getUint16(offset+10,true);
+    const compressedSize=view.getUint32(offset+20,true);
+    const uncompressedSize=view.getUint32(offset+24,true);
+    const nameLength=view.getUint16(offset+28,true);
+    const extraLength=view.getUint16(offset+30,true);
+    const commentLength=view.getUint16(offset+32,true);
+    const localOffset=view.getUint32(offset+42,true);
+    const name=decoder.decode(new Uint8Array(buffer, offset+46, nameLength));
+    entries.push({ name, method, compressedSize, uncompressedSize, localOffset });
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
+}
+async function readZipEntry(buffer, entry){
+  const view=new DataView(buffer);
+  const decoder=new TextDecoder("utf-8");
+  const local=entry.localOffset;
+  if(view.getUint32(local,true)!==0x04034b50) throw new Error("XLSX 내부 파일을 읽을 수 없습니다.");
+  const nameLength=view.getUint16(local+26,true);
+  const extraLength=view.getUint16(local+28,true);
+  const dataStart=local+30+nameLength+extraLength;
+  const compressed=new Uint8Array(buffer, dataStart, entry.compressedSize);
+  let data;
+  if(entry.method===0) data=compressed;
+  else if(entry.method===8) data=await inflateRaw(compressed);
+  else throw new Error("지원하지 않는 XLSX 압축 방식입니다.");
+  return decoder.decode(data);
+}
+function xmlText(node){ return node ? (node.textContent || "") : ""; }
+async function parseXlsxFirstSheetToText(file){
+  const buffer=await file.arrayBuffer();
+  const entries=findZipEntries(buffer);
+  const byName=name => entries.find(e => e.name === name);
+  const sharedEntry=byName("xl/sharedStrings.xml");
+  const sheetEntry=byName("xl/worksheets/sheet1.xml") || entries.find(e => /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name));
+  if(!sheetEntry) throw new Error("XLSX 첫 번째 시트를 찾을 수 없습니다.");
+  const parser=new DOMParser();
+  const shared=[];
+  if(sharedEntry){
+    const sharedXml=parser.parseFromString(await readZipEntry(buffer, sharedEntry), "application/xml");
+    sharedXml.querySelectorAll("si").forEach(si => shared.push(Array.from(si.querySelectorAll("t")).map(t=>t.textContent || "").join("")));
+  }
+  const sheetXml=parser.parseFromString(await readZipEntry(buffer, sheetEntry), "application/xml");
+  const rows=[];
+  sheetXml.querySelectorAll("sheetData row").forEach(rowNode => {
+    const row=[];
+    rowNode.querySelectorAll("c").forEach(cell => {
+      const col=cellRefToColumnIndex(cell.getAttribute("r"));
+      const type=cell.getAttribute("t");
+      let value="";
+      if(type==="s") value=shared[Number(xmlText(cell.querySelector("v")))] || "";
+      else if(type==="inlineStr") value=Array.from(cell.querySelectorAll("is t")).map(t=>t.textContent || "").join("");
+      else value=xmlText(cell.querySelector("v"));
+      row[col]=value;
+    });
+    if(row.some(v => String(v ?? "").trim())) rows.push(row.map(v=>String(v ?? "").trim()).join("	"));
+  });
+  return rows.join("\n");
+}
+function parseDelimitedText(text, delimiter){
+  const rows=[];
+  let row=[], cell="", inQuotes=false;
+  const source=String(text ?? "").replace(/^\uFEFF/, "");
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(ch==='"'){
+      if(inQuotes && source[i+1]==='"'){ cell+='"'; i++; }
+      else inQuotes=!inQuotes;
+    } else if(ch===delimiter && !inQuotes){ row.push(cell.trim()); cell=""; }
+    else if((ch==='\n' || ch==='\r') && !inQuotes){
+      if(ch==='\r' && source[i+1]==='\n') i++;
+      row.push(cell.trim());
+      if(row.some(v=>v!=="")) rows.push(row);
+      row=[]; cell="";
+    } else cell+=ch;
+  }
+  row.push(cell.trim());
+  if(row.some(v=>v!=="")) rows.push(row);
+  return rows;
+}
+function detectDelimiter(text){
+  const firstLine=String(text ?? "").replace(/^\uFEFF/, "").split(/\r?\n/).find(line=>line.trim()) || "";
+  const candidates=["\t", ",", ";"];
+  return candidates.map(d=>({d,count:parseDelimitedText(firstLine,d)[0]?.length || 0})).sort((a,b)=>b.count-a.count)[0].d;
+}
+async function readTextFileWithEncoding(file){
+  const buffer=await file.arrayBuffer();
+  const bytes=new Uint8Array(buffer);
+  let text=new TextDecoder("utf-8", {fatal:false}).decode(bytes);
+  const replacementCount=(text.match(/�/g)||[]).length;
+  if(replacementCount>0){
+    try{
+      const korean=new TextDecoder("euc-kr", {fatal:false}).decode(bytes);
+      if((korean.match(/�/g)||[]).length < replacementCount) text=korean;
+    } catch(_){}
+  }
+  return text.replace(/^\uFEFF/, "");
+}
+async function loadPlayerFileToTextarea(file){
+  try{
+    const name=(file.name || "").toLowerCase();
+    let text="";
+    if(name.endsWith(".xlsx")){
+      text=await parseXlsxFirstSheetToText(file);
+    } else {
+      const raw=await readTextFileWithEncoding(file);
+      if(name.endsWith(".csv") || name.endsWith(".tsv")){
+        const delimiter=name.endsWith(".tsv") ? "\t" : detectDelimiter(raw);
+        text=parseDelimitedText(raw, delimiter).map(row=>row.join("\t")).join("\n");
+      } else text=raw;
+    }
+    document.getElementById("bulkPlayerTextarea").value=text;
+    const parsed=parseBulkPlayers(text);
+    renderBulkPreview(parsed);
+    state.ui.message=`${file.name} 파일을 불러왔습니다. 등록 가능 ${parsed.validPlayers.length}명 / 오류 ${parsed.invalidRows.length}건`;
+    saveState();
+  } catch(error){ setErrorMessage(error); }
+}
+
+function bindEvents(){
+  document.getElementById("btnPickNext").addEventListener("click", () => { try{ pickNextPlayer(); } catch(e){ setErrorMessage(e); } });
+  document.getElementById("btnUnsold").addEventListener("click", () => { try{ markCurrentPlayerUnsold(); } catch(e){ setErrorMessage(e); } });
+  document.getElementById("btnSell").addEventListener("click", () => { try{ const teamId=document.getElementById("sellTeamSelect").value; const price=Number(document.getElementById("sellPriceInput").value || state.auction.currentBid); sellCurrentPlayer(teamId, price); } catch(e){ setErrorMessage(e); } });
+  document.querySelectorAll(".bid-increase-btn").forEach(btn => btn.addEventListener("click", () => { try{ increaseBid(Number(btn.dataset.amount)); } catch(e){ setErrorMessage(e); } }));
+  document.getElementById("sellPriceInput").addEventListener("input", e => { state.auction.currentBid=Number(e.target.value || 0); saveState(); });
+  document.getElementById("btnBidReset").addEventListener("click", () => { try{ resetBid(); } catch(e){ setErrorMessage(e); } });
+  document.getElementById("btnTimerStart").addEventListener("click", () => { try{ startTimer(); } catch(e){ setErrorMessage(e); } });
+  document.getElementById("btnTimerPause").addEventListener("click", () => pauseTimer());
+  document.getElementById("btnTimerReset").addEventListener("click", () => resetTimer(true, true));
+  document.getElementById("btnApplySettings").addEventListener("click", () => {
+    try{
+      // change 이벤트가 발생하기 전에 버튼을 눌러도 현재 입력값을 직접 수집합니다.
+      const teamInitialPoints={};
+      document.querySelectorAll(".team-point-setting-input").forEach(input => {
+        teamInitialPoints[input.dataset.teamId]=input.value;
+      });
+      applyAuctionSettings({
+        teamCount:document.getElementById("settingTeamCountInput").value,
+        maxPlayersPerTeam:document.getElementById("settingMaxPlayersInput").value,
+        teamInitialPoints
+      });
+    } catch(e){ setErrorMessage(e); }
+  });
+  document.getElementById("btnResetTeamPoints").addEventListener("click", () => { try{ if(confirm("팀 포인트를 초기화할까요?")) resetTeamPoints(); } catch(e){ setErrorMessage(e); } });
+  document.getElementById("btnAddPlayer").addEventListener("click", () => { try{ addPlayer({ name:document.getElementById("playerNameInput").value, tier:document.getElementById("playerTierInput").value, position:document.getElementById("playerPositionInput").value, subPosition:document.getElementById("playerSubPositionInput").value }); ["playerNameInput","playerTierInput","playerPositionInput","playerSubPositionInput"].forEach(id => document.getElementById(id).value=""); } catch(e){ setErrorMessage(e); } });
+  document.getElementById("btnPreviewBulkPlayers").addEventListener("click", () => renderBulkPreview(parseBulkPlayers(document.getElementById("bulkPlayerTextarea").value)));
+  document.getElementById("btnImportBulkPlayers").addEventListener("click", () => { try{ addBulkPlayers(document.getElementById("bulkPlayerTextarea").value); document.getElementById("bulkPlayerTextarea").value=""; } catch(e){ setErrorMessage(e); } });
+  document.getElementById("btnClearBulkInput").addEventListener("click", () => { document.getElementById("bulkPlayerTextarea").value=""; document.getElementById("bulkPreviewBox").innerHTML="붙여넣은 명단을 미리보기하면 여기에 결과가 표시됩니다."; });
+  document.getElementById("btnReplaceAllPlayers").addEventListener("click", () => { try{ if(!confirm("기존 선수/경매 기록을 삭제하고 새 명단으로 교체할까요?")) return; replaceAllPlayersWithBulk(document.getElementById("bulkPlayerTextarea").value); document.getElementById("bulkPlayerTextarea").value=""; } catch(e){ setErrorMessage(e); } });
+  document.getElementById("btnSave").addEventListener("click", () => { state.ui.message="수동 저장되었습니다."; saveState(); });
+  document.getElementById("btnReload").addEventListener("click", () => loadState());
+  document.getElementById("btnRestartAuction").addEventListener("click", () => { if(confirm("현재 낙찰·유찰 결과와 경매 로그를 모두 지우고 처음부터 다시 진행할까요? 선수명단, 팀명, 팀장, 팀 설정은 유지됩니다.")) restartAuctionOnly(); });
+  document.getElementById("btnClearAllPlayers").addEventListener("click", () => { if(confirm("전체 선수명단과 경매 기록을 삭제할까요? 예시명단은 다시 채워지지 않습니다.")) clearAllPlayers(); });
+  document.getElementById("btnReset").addEventListener("click", () => { if(confirm("전체 데이터를 초기화하고 예시 매물 40명으로 되돌릴까요?")) resetState(); });
+  document.getElementById("btnBackupJson").addEventListener("click", () => exportBackupJson());
+  document.getElementById("btnRestoreJson").addEventListener("click", () => { if(confirm("JSON 백업으로 현재 데이터를 교체할까요?")) document.getElementById("restoreJsonInput").click(); });
+  document.getElementById("restoreJsonInput").addEventListener("change", e => { const file=e.target.files?.[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ try{ restoreBackupJsonText(reader.result); } catch(err){ setErrorMessage(err); } }; reader.readAsText(file,"utf-8"); e.target.value=""; });
+  document.getElementById("btnExportPlayerListCsv").addEventListener("click", () => exportPlayerListCsv());
+  document.getElementById("btnExportResultCsv").addEventListener("click", () => exportFinalResultCsv());
+  document.getElementById("btnDownloadPlayerTemplate").addEventListener("click", () => downloadPlayerTemplateCsv());
+  document.getElementById("btnUploadPlayerFile").addEventListener("click", () => document.getElementById("playerFileInput").click());
+  document.getElementById("playerFileInput").addEventListener("change", e => { const file=e.target.files?.[0]; if(file) loadPlayerFileToTextarea(file); e.target.value=""; });
+  document.addEventListener("change", e => { try{ if(e.target.classList.contains("team-name-setting-input")) updateTeamName(e.target.dataset.teamId, e.target.value); if(e.target.classList.contains("team-captain-setting-input")) updateCaptain(e.target.dataset.teamId, e.target.value); if(e.target.classList.contains("team-point-setting-input")) updateTeamInitialPoint(e.target.dataset.teamId, e.target.value); if(e.target.classList.contains("captain-exclude-checkbox")) toggleCaptainExcluded(e.target.dataset.playerId, e.target.checked); } catch(err){ setErrorMessage(err); } });
+  document.addEventListener("click", e => {
+    try{
+      if(e.target.classList.contains("player-edit-btn")){
+        openEditPlayerPrompt(e.target.dataset.playerId);
+        return;
+      }
+      if(e.target.classList.contains("player-delete-btn")){
+        const player=getPlayerById(e.target.dataset.playerId);
+        if(!player) throw new Error("선수를 찾을 수 없습니다.");
+        if(confirm(`${player.name} 선수를 삭제할까요? 낙찰된 선수라면 팀 포인트가 복구됩니다.`)){
+          deletePlayer(player.id);
+        }
+      }
+    } catch(err){ setErrorMessage(err); }
+  });
+}
+
+window.ClanAuctionState = { get state(){ return cloneState(state); }, loadState, resetState, restartAuctionOnly, clearAllPlayers, addPlayer, pickNextPlayer, getUnsoldPlayers, hasNextAuctionPlayer, toggleCaptainExcluded, updatePlayer, deletePlayer, openEditPlayerPrompt, increaseBid, resetBid, sellCurrentPlayer, markCurrentPlayerUnsold, skipCurrentPlayer, startTimer, pauseTimer, resetTimer, exportBackupJson, exportPlayerListCsv, exportFinalResultCsv, downloadPlayerTemplateCsv };
+document.addEventListener("DOMContentLoaded", () => { bindEvents(); loadState(); renderApp(); });
+</script>
+</body>
+</html>
